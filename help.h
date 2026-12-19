@@ -28,7 +28,6 @@ extern "C" {
 #define HELP_COL_WIDTH 28 /* width of the "-h, --help" column */
 #endif
 
-
 /* Add a simple boolean flag (e.g. --verbose / -v) */
 void help_add_flag(const char *heading, const char *long_name, const char *short_name, const char *description);
 
@@ -76,11 +75,11 @@ typedef enum {
     HELP_KIND_FLAG, /* boolean flag */
     HELP_KIND_OPTION, /* takes a value */
     HELP_KIND_COMMAND, /* Positional subcommand */
-    HELP_KIND_TEXT   /* takes text */
+    HELP_KIND_TEXT, /* takes text */
 } help_kind;
 
 typedef struct {
-    char *heading;   /* The text before the flag which separates the options */
+    char *heading; /* The text before the flag which separates the options */
     char *long_name; /* "--help" (including the dashes) */
     char *short_name; /* "-h"     (including the dash)  */
     char *description;
@@ -116,7 +115,8 @@ static void help_grow(void)
     g_capacity = new_cap;
 }
 
-static void help_add(const char *heading, const char *long_name, const char *short_name, const char *description, help_kind kind)
+static void
+help_add(const char *heading, const char *long_name, const char *short_name, const char *description, help_kind kind)
 {
     if (g_count >= g_capacity)
         help_grow();
@@ -148,9 +148,8 @@ void help_add_command(const char *heading, const char *name, const char *descrip
 
 void help_add_text(const char *heading, const char *text)
 {
-    help_add(heading, NULL, NULL, text, HELP_KIND_COMMAND);
+    help_add(heading, NULL, NULL, text, HELP_KIND_TEXT);
 }
-
 
 static help_entry *help_find(const char *name)
 {
@@ -174,13 +173,15 @@ const char *help_get_value(const char *name)
     return (e && e->kind == HELP_KIND_OPTION) ? e->value : NULL;
 }
 
-static bool help_same_heading(const char *a, const char *b) {
+static bool help_same_heading(const char *a, const char *b)
+{
     return strcmp(a ? a : "", b ? b : "") == 0;
 }
 
-static void help_print_entry(const help_entry *e) {
-    if (e -> kind == HELP_KIND_TEXT || (!e -> long_name && !e -> short_name)) {
-        const char *p = e -> description ? e -> description : "";
+static void help_print_entry(const help_entry *e)
+{
+    if (e->kind == HELP_KIND_TEXT || (!e->long_name && !e->short_name)) {
+        const char *p = e->description ? e->description : "";
         while (*p) {
             const char *nl = strchr(p, '\n');
             int len = nl ? (int)(nl - p) : (int)strlen(p);
@@ -192,8 +193,8 @@ static void help_print_entry(const help_entry *e) {
         return;
     }
 
-    const char *a = e -> long_name;
-    const char *b = e -> short_name;
+    const char *a = e->long_name;
+    const char *b = e->short_name;
 
     if (a && b && b[1] != '-') {
         const char *t = a;
@@ -204,14 +205,13 @@ static void help_print_entry(const help_entry *e) {
     char left[96];
     if (a && b)
         snprintf(left, sizeof left, "%s, %s", a, b);
-    else 
+    else
         snprintf(left, sizeof left, "%s", a ? a : (b ? b : ""));
 
     if (e->kind == HELP_KIND_OPTION)
         strncat(left, " <value>", sizeof left - strlen(left) - 1);
 
-    printf("%*s%-*s%s\n", HELP_INDENT, "", HELP_COL_WIDTH, left,
-           e->description ? e->description : "");
+    printf("%*s%-*s%s\n", HELP_INDENT, "", HELP_COL_WIDTH, left, e->description ? e->description : "");
 }
 
 void help_print(const char *program_name, const char *description)
@@ -254,8 +254,8 @@ int help_parse(int argc, char **argv)
 
         if (arg[0] != '-') {
             help_entry *c = help_find(arg);
-            if (c && c -> kind == HELP_KIND_COMMAND)
-                c -> called = true;
+            if (c && c->kind == HELP_KIND_COMMAND)
+                c->called = true;
             continue;
         }
 
@@ -307,7 +307,7 @@ int help_parse(int argc, char **argv)
             continue;
 
         for (const char *p = arg + 1; *p; ++p) {
-            char short_name[3] = {'-', *p, '\0'};
+            char short_name[3] = { '-', *p, '\0' };
 
             help_entry *e = help_find(short_name);
             if (!e) {

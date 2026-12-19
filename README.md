@@ -27,3 +27,4 @@ The run the examples as
 `help.h` is being used in the following projects:
 
 1. [`fairu`](https://codeberg.org/Vaishnav-Sabari-Girish/fairu)
+2. [`miru`](https://codeberg.org/Vaishnav-Sabari-Girish/miru)
