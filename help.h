@@ -19,11 +19,26 @@ extern "C" {
 
 #include <stdbool.h>
 
+#ifndef HELP_INDENT
+#define HELP_INDENT 4 /* spaces before every entry and text line */
+#endif
+#ifndef HELP_COL_WIDTH
+#define HELP_COL_WIDTH 28 /* width of the "-h, --help" column */
+#endif
+
+
 /* Add a simple boolean flag (e.g. --verbose / -v) */
-void help_add_flag(const char *long_name, const char *short_name, const char *description);
+void help_add_flag(const char *heading, const char *long_name, const char *short_name, const char *description);
 
 /* Add an option that takes a value (e.g. --file / -f <path>) */
-void help_add_option(const char *long_name, const char *short_name, const char *description);
+void help_add_option(const char *heading, const char *long_name, const char *short_name, const char *description);
+
+/* Add a subcommand */
+void help_add_command(const char *heading, const char *name, const char *description);
+
+/* Add a free text block */
+/* Use '\n' for newlines */
+void help_add_text(const char *heading, const char *text);
 
 /* Parse command line. Returns 0 on success, non-zero on error. */
 int help_parse(int argc, char **argv);
@@ -57,10 +72,13 @@ void help_free_all(void);
 
 typedef enum {
     HELP_KIND_FLAG, /* boolean flag */
-    HELP_KIND_OPTION /* takes a value */
+    HELP_KIND_OPTION, /* takes a value */
+    HELP_KIND_COMMAND, /* Positional subcommand */
+    HELP_KIND_TEXT   /* takes text */
 } help_kind;
 
 typedef struct {
+    char *heading;   /* The text before the flag which separates the options */
     char *long_name; /* "--help" (including the dashes) */
     char *short_name; /* "-h"     (including the dash)  */
     char *description;
@@ -96,12 +114,13 @@ static void help_grow(void)
     g_capacity = new_cap;
 }
 
-static void help_add(const char *long_name, const char *short_name, const char *description, help_kind kind)
+static void help_add(const char *heading, const char *long_name, const char *short_name, const char *description, help_kind kind)
 {
     if (g_count >= g_capacity)
         help_grow();
 
     help_entry *e = &g_entries[g_count++];
+    e->heading = help_strdup(heading);
     e->long_name = help_strdup(long_name);
     e->short_name = help_strdup(short_name);
     e->description = help_strdup(description);
@@ -110,15 +129,26 @@ static void help_add(const char *long_name, const char *short_name, const char *
     e->value = NULL;
 }
 
-void help_add_flag(const char *long_name, const char *short_name, const char *description)
+void help_add_flag(const char *heading, const char *long_name, const char *short_name, const char *description)
 {
-    help_add(long_name, short_name, description, HELP_KIND_FLAG);
+    help_add(heading, long_name, short_name, description, HELP_KIND_FLAG);
 }
 
-void help_add_option(const char *long_name, const char *short_name, const char *description)
+void help_add_option(const char *heading, const char *long_name, const char *short_name, const char *description)
 {
-    help_add(long_name, short_name, description, HELP_KIND_OPTION);
+    help_add(heading, long_name, short_name, description, HELP_KIND_OPTION);
 }
+
+void help_add_command(const char *heading, const char *name, const char *description)
+{
+    help_add(heading, name, NULL, description, HELP_KIND_COMMAND);
+}
+
+void help_add_text(const char *heading, const char *text)
+{
+    help_add(heading, NULL, NULL, text, HELP_KIND_COMMAND);
+}
+
 
 static help_entry *help_find(const char *name)
 {
@@ -142,31 +172,70 @@ const char *help_get_value(const char *name)
     return (e && e->kind == HELP_KIND_OPTION) ? e->value : NULL;
 }
 
+static bool help_same_heading(const char *a, const char *b) {
+    return strcmp(a ? a : "", b ? b : "") == 0;
+}
+
+static void help_print_entry(const help_entry *e) {
+    if (e -> kind == HELP_KIND_TEXT || (!e -> long_name && !e -> short_name)) {
+        const char *p = e -> description ? e -> description : "";
+        while (*p) {
+            const char *nl = strchr(p, '\n');
+            int len = nl ? (int)(nl - p) : (int)strlen(p);
+            printf("%*s%.*s\n", HELP_INDENT, "", len, p);
+            p += len;
+            if (*p == '\n')
+                p++;
+        }
+        return;
+    }
+
+    const char *a = e -> long_name;
+    const char *b = e -> short_name;
+
+    if (a && b && b[1] != '-') {
+        const char *t = a;
+        a = b;
+        b = t;
+    }
+
+    char left[96];
+    if (a && b)
+        snprintf(left, sizeof left, "%s, %s", a, b);
+    else 
+        snprintf(left, sizeof left, "%s", a ? a : (b ? b : ""));
+
+    if (e->kind == HELP_KIND_OPTION)
+        strncat(left, " <value>", sizeof left - strlen(left) - 1);
+
+    printf("%*s%-*s%s\n", HELP_INDENT, "", HELP_COL_WIDTH, left,
+           e->description ? e->description : "");
+}
+
 void help_print(const char *program_name, const char *description)
 {
-    printf("Usage: %s [OPTIONS]\n\n", program_name ? program_name : "program");
+    printf("Usage: %s [OPTIONS]\n", program_name ? program_name : "program");
 
     if (description && description[0])
-        printf("%s\n\n", description);
+        printf("\n%s\n", description);
 
-    printf("Options:\n");
-
+    /* One block per unique heading, in order of first appearance */
     for (size_t i = 0; i < g_count; i++) {
-        help_entry *e = &g_entries[i];
+        bool seen = false;
+        for (size_t j = 0; j < i; j++) {
+            if (help_same_heading(g_entries[j].heading, g_entries[i].heading)) {
+                seen = true;
+                break;
+            }
+        }
+        if (seen)
+            continue;
 
-        /* Build the left column:  -h, --help */
-        char left[64];
-        if (e->short_name && e->long_name)
-            snprintf(left, sizeof left, "  %s, %s", e->short_name, e->long_name);
-        else if (e->long_name)
-            snprintf(left, sizeof left, "  %s", e->long_name);
-        else
-            snprintf(left, sizeof left, "  %s", e->short_name);
-
-        if (e->kind == HELP_KIND_OPTION)
-            strcat(left, " <value>");
-
-        printf("%-28s %s\n", left, e->description ? e->description : "");
+        printf("\n%s:\n", g_entries[i].heading ? g_entries[i].heading : "Options");
+        for (size_t j = i; j < g_count; j++) {
+            if (help_same_heading(g_entries[j].heading, g_entries[i].heading))
+                help_print_entry(&g_entries[j]);
+        }
     }
     printf("\n");
 }
@@ -176,13 +245,15 @@ int help_parse(int argc, char **argv)
     /* Always support -h / --help */
     bool has_help = help_find("--help") || help_find("-h");
     if (!has_help)
-        help_add_flag("--help", "-h", "Show this help message");
+        help_add_flag("Options", "--help", "-h", "Show this help message");
 
     for (int i = 1; i < argc; i++) {
         const char *arg = argv[i];
 
         if (arg[0] != '-') {
-            /* positional argument – ignore for now */
+            help_entry *c = help_find(arg);
+            if (c && c -> kind == HELP_KIND_COMMAND)
+                c -> called = true;
             continue;
         }
 
@@ -278,6 +349,7 @@ int help_parse(int argc, char **argv)
 void help_free_all(void)
 {
     for (size_t i = 0; i < g_count; i++) {
+        free(g_entries[i].heading);
         free(g_entries[i].long_name);
         free(g_entries[i].short_name);
         free(g_entries[i].description);

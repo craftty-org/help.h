@@ -6,19 +6,30 @@
  */
 
 #include <iostream>
-#include <string>
 
 #define HELP_IMPLEMENTATION
-#include "../help.h"
+#include "../../help.h"
 
 static void register_options()
 {
-    // Options that take a value
-    help_add_option("--print", "-p", "Print the given message");
+    /* Options that take a value */
+    help_add_option("Options", "--print", "-p", "Print the given message");
 
-    // Boolean flags
-    help_add_flag("--input",  "-i", "Enable input mode");
-    help_add_flag("--version", "-v", "Print version and exit");
+    /* Boolean flags */
+    help_add_flag("Options", "--input",  "-i", "Enable input mode");
+    help_add_flag("Options", "--version", "-v", "Print version and exit");
+
+    /* Subcommands */
+    help_add_command("Subcommands", "<some_command>", "Execute this command");
+
+    help_add_command("Subcommands", "<some_command_2>", "Another Subcommand");
+
+    /* Long text */
+    help_add_text("Text", 
+                  "Prints long text. This can be used to explain what the tool does\n"
+                  "Use \\n for the newline and make sure you do not add \',\' \n"
+                  "Have fun\n"
+    );
 }
 
 int main(int argc, char** argv)
