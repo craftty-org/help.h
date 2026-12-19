@@ -19,6 +19,8 @@ extern "C" {
 
 #include <stdbool.h>
 
+#define VERSION "0.2.0"
+
 #ifndef HELP_INDENT
 #define HELP_INDENT 4 /* spaces before every entry and text line */
 #endif
