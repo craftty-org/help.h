@@ -28,3 +28,4 @@ The run the examples as
 
 1. [`fairu`](https://codeberg.org/Vaishnav-Sabari-Girish/fairu)
 2. [`miru`](https://codeberg.org/Vaishnav-Sabari-Girish/miru)
+3. [Zephyr-Experiment](https://codeberg.org/Vaishnav-Sabari-Girish/Zephyr-Experiment)
